@@ -56,6 +56,7 @@ function initialsFor(name: string): string {
 }
 
 export interface AvatarProps {
+  eager?: boolean;
   /** Used for the initials and the colour. */
   name?: string | null;
   /** A stored photo: a `/seed/...` path, an uploaded data URL, or nothing. */
@@ -65,7 +66,7 @@ export interface AvatarProps {
   className?: string;
 }
 
-export function Avatar({ name, src, size = 40, className }: AvatarProps) {
+export function Avatar({ eager, name, src, size = 40, className }: AvatarProps) {
   const label = (name || "").trim();
   const photo = (src || "").trim();
 
@@ -75,7 +76,7 @@ export function Avatar({ name, src, size = 40, className }: AvatarProps) {
         className={cn("relative rounded-full overflow-hidden shrink-0 bg-gray-100", className)}
         style={{ width: size, height: size }}
       >
-        <Image
+        <Image loading={eager ? "eager" : undefined}
           src={photo}
           alt={label || "Profile photo"}
           fill

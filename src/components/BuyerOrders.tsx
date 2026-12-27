@@ -16,11 +16,8 @@ import {
 } from "lucide-react";
 import { OrderTimeline, type TrackPayload } from "@/components/ui/OrderTimeline";
 import { QrScanModal } from "@/components/QrScanModal";
-import {
-  BuyerVerifyResult,
-  type BuyerVerifyResultShape,
-} from "@/components/BuyerVerifyResult";
-import { MAX_UPLOAD_BYTES, readFileAsDataUrl } from "@/lib/fileToDataUrl";
+import { BuyerVerifyResult, type BuyerVerifyResultShape } from "@/components/BuyerVerifyResult";
+import { MAX_UPLOAD_BYTES } from "@/lib/fileToDataUrl";
 import { prepareImage } from "@/lib/clientImagePrep";
 import { ORDER_STAGE_KEYS, stageIndex, type OrderStage } from "@/lib/orderStage";
 import { formatRupees } from "@/lib/pricing";
@@ -113,7 +110,7 @@ function headlineStage(order: BuyerOrder): OrderStage | null {
   if (order.items.length === 0) return null;
   return order.items.reduce<OrderStage>(
     (slowest, item) => (stageIndex(item.stage) < stageIndex(slowest) ? item.stage : slowest),
-    order.items[0].stage
+    order.items[0].stage,
   );
 }
 
@@ -136,9 +133,7 @@ export function BuyerOrders({
     Record<string, { patchId: string; image: string | null; busy: boolean }>
   >({});
   /** Last verification response per demand — shows the 3-check card inline. */
-  const [verifyResults, setVerifyResults] = useState<
-    Record<string, BuyerVerifyResultShape>
-  >({});
+  const [verifyResults, setVerifyResults] = useState<Record<string, BuyerVerifyResultShape>>({});
 
   /** Which order's inline scanner sheet is open, if any. */
   const [scannerFor, setScannerFor] = useState<string | null>(null);
@@ -303,9 +298,7 @@ export function BuyerOrders({
           productMatch: Boolean(data.productMatch),
           artisanMatch: Boolean(data.artisanMatch),
           qrValid:
-            typeof data.qrValid === "boolean"
-              ? data.qrValid
-              : !scanned || scanned === draft.patchId.trim(),
+            typeof data.qrValid === "boolean" ? data.qrValid : !scanned || scanned === draft.patchId.trim(),
           qrChecked: typeof data.qrChecked === "boolean" ? data.qrChecked : Boolean(scanned),
           similarityScore: Number(data.similarityScore) || 0,
           reasoning: typeof data.reasoning === "string" ? data.reasoning : "",
@@ -323,7 +316,7 @@ export function BuyerOrders({
 
   if (orders === null) {
     return (
-      <div className="flex items-center justify-center rounded-2xl border border-gray-200 bg-white p-10 text-gray-400">
+      <div className="kg-editorial-state">
         <Loader2 size={20} className="animate-spin" />
       </div>
     );
@@ -331,7 +324,10 @@ export function BuyerOrders({
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+      <div className="kg-editorial-state">
+        <span className="kg-icon-badge">
+          <ShoppingBag size={20} />
+        </span>
         <p className="text-sm font-medium text-gray-600">{error}</p>
         <button
           onClick={() => void load()}
@@ -345,13 +341,11 @@ export function BuyerOrders({
 
   if (orders.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
-        <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-mint)] text-primary">
+      <div className="kg-editorial-state">
+        <span className="kg-icon-badge mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-mint)] text-primary">
           <ShoppingBag size={24} />
         </span>
-        <h3 className="kg-display text-[22px] leading-tight text-gray-900">
-          {t("orders_empty_title")}
-        </h3>
+        <h3 className="kg-display text-[22px] leading-tight text-gray-900">{t("orders_empty_title")}</h3>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-gray-500">
           {t("orders_empty_body")}
         </p>
@@ -374,12 +368,13 @@ export function BuyerOrders({
         return (
           <div
             key={order.key}
-            className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card"
+            className="kg-bento-card overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-card"
           >
             <div className="flex flex-wrap items-start gap-4 border-b border-gray-100 p-5 sm:p-6">
               {order.image ? (
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gray-100">
                   <Image
+                    loading="eager"
                     src={order.image}
                     alt=""
                     fill
@@ -423,9 +418,7 @@ export function BuyerOrders({
               <div className="w-full shrink-0 border-t border-gray-100 pt-3 sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
                 <p className="kg-label font-medium text-gray-500">{t("order_amount_paid")}</p>
                 {/* font-sans: the serif face has no rupee glyph. */}
-                <p className="font-sans text-xl font-black text-primary">
-                  {formatRupees(order.amountPaid)}
-                </p>
+                <p className="font-sans text-xl font-black text-primary">{formatRupees(order.amountPaid)}</p>
                 <p className="mt-0.5 text-[11px] font-medium text-gray-400">
                   {t("order_placed_on")} {orderDate(order.paidAt)}
                 </p>
@@ -451,9 +444,7 @@ export function BuyerOrders({
               {/* My Orders — the buyer bought these pieces, so they may see
                   each piece's private patch ID here (and nowhere public). */}
               <OrderTimeline data={order} showPatchId />
-              <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
-                {t("order_charged_note")}
-              </p>
+              <p className="mt-3 text-[11px] leading-relaxed text-gray-500">{t("order_charged_note")}</p>
 
               {/* -------------------- WI6: Live Production Updates -------------------- */}
               {order.dailyUpdates && order.dailyUpdates.length > 0 && (
@@ -491,18 +482,19 @@ export function BuyerOrders({
                             {shortDate(update.createdAt)}
                           </time>
                           {update.note && (
-                            <p className="mt-0.5 text-sm leading-relaxed text-gray-700">
-                              {update.note}
-                            </p>
+                            <p className="mt-0.5 text-sm leading-relaxed text-gray-700">{update.note}</p>
                           )}
                           {update.imageUrl && (
                             <div className="relative mt-2 h-24 w-24 overflow-hidden rounded-lg bg-gray-100">
                               <Image
+                                loading="eager"
                                 src={update.imageUrl}
                                 alt=""
                                 fill
                                 sizes="96px"
-                                unoptimized={update.imageUrl.startsWith("data:") || update.imageUrl.startsWith("/api/")}
+                                unoptimized={
+                                  update.imageUrl.startsWith("data:") || update.imageUrl.startsWith("/api/")
+                                }
                                 className="object-cover"
                               />
                             </div>
@@ -556,8 +548,7 @@ export function BuyerOrders({
                         )}
                         {t("mark_delivered")}
                       </button>
-                    ) : order.deliveryVerified &&
-                      verifyResults[order.demandId] === undefined ? (
+                    ) : order.deliveryVerified && verifyResults[order.demandId] === undefined ? (
                       <BuyerVerifyResult
                         result={{
                           patchIdValid: true,
@@ -633,13 +624,7 @@ export function BuyerOrders({
  * Only the most advanced outcome is worth showing: a resolved verdict replaces
  * the "under review" pill rather than stacking beneath it.
  */
-function OrderTicketStates({
-  tickets,
-  t,
-}: {
-  tickets: OrderTicket[];
-  t: (key: string) => string;
-}) {
+function OrderTicketStates({ tickets, t }: { tickets: OrderTicket[]; t: (key: string) => string }) {
   if (!tickets || tickets.length === 0) return null;
 
   const guilty = tickets.find((ticket) => ticket.status === "RESOLVED_GUILTY");
@@ -655,9 +640,7 @@ function OrderTicketStates({
           <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-primary" />
           <div className="min-w-0">
             <p className="text-sm font-bold text-primary">{t("refund_initiated_title")}</p>
-            <p className="mt-1 text-xs leading-relaxed text-primary/75">
-              {t("refund_initiated_body")}
-            </p>
+            <p className="mt-1 text-xs leading-relaxed text-primary/75">{t("refund_initiated_body")}</p>
           </div>
         </div>
       )}
@@ -677,7 +660,7 @@ function OrderTicketStates({
       )}
 
       {open && !guilty && !notGuilty && (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-bold text-blue-800">
           <Loader2 size={12} className="animate-spin" /> {t("report_under_review")}
         </span>
       )}
@@ -744,7 +727,15 @@ function VerifyForm({
 
       {draft.image && (
         <div className="relative mx-auto mt-3 h-32 w-32 overflow-hidden rounded-xl border border-gray-200">
-          <Image src={draft.image} alt="" fill sizes="128px" unoptimized className="object-cover" />
+          <Image
+            loading="eager"
+            src={draft.image}
+            alt=""
+            fill
+            sizes="128px"
+            unoptimized
+            className="object-cover"
+          />
         </div>
       )}
 
@@ -763,4 +754,3 @@ function VerifyForm({
     </div>
   );
 }
-

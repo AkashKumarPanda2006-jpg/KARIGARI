@@ -1,9 +1,9 @@
 "use client";
+import { PublicNav, PublicFooter, Metric, EditorialState } from "@/components/Heritage";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+
 import { ArrowUpDown, CheckCircle2, Info, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
-import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { FilterTabs, Pill } from "@/components/ui/FilterTabs";
 import { PageLede, PageTitle } from "@/components/ui/SectionEyebrow";
 import { ProductCard } from "@/components/ui/ProductCard";
@@ -43,6 +43,7 @@ export default function MarketplacePage() {
   const [visible, setVisible] = useState(PAGE_SIZE);
 
   const load = useCallback(async () => {
+    setLoading(true);
     setLoadFailed(false);
     try {
       const res = await fetch("/api/items/market?listed=1", { cache: "no-store" });
@@ -136,41 +137,9 @@ export default function MarketplacePage() {
     return sorted;
   }, [items, category, verifiedOnly, sort]);
 
-  // A narrower filter must not leave the grid stuck on a page that no longer
-  // exists, so the window resets whenever the result set changes shape.
-  useEffect(() => {
-    setVisible(PAGE_SIZE);
-  }, [category, verifiedOnly, sort]);
-
   return (
-    <div className="min-h-screen bg-[var(--color-background)] font-sans">
-      <header className="sticky top-0 z-40 border-b border-gray-200/60 bg-[var(--color-background)]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] max-w-[1180px] items-center gap-4 px-4 sm:px-6 lg:px-10">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <span
-              aria-hidden
-              className="kg-display flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-[17px] text-white"
-            >
-              K
-            </span>
-            <span className="kg-display hidden text-[21px] leading-none text-gray-900 sm:block">
-              Karigari
-            </span>
-          </Link>
-
-          <div className="ml-auto flex min-w-0 items-center gap-3 sm:gap-4">
-            {/* A shopper has no account here, so the switcher has to be
-                reachable from the storefront itself. */}
-            <LanguageSwitcher />
-            <Link
-              href="/login"
-              className="whitespace-nowrap text-[14px] font-semibold text-gray-900 hover:underline"
-            >
-              {t("artisan_login")}
-            </Link>
-          </div>
-        </div>
-      </header>
+    <div className="kg-public kg-market min-h-screen font-sans">
+      <PublicNav />
 
       <main className="mx-auto max-w-[1180px] px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
         {paymentBanner === "success" && (
@@ -197,7 +166,7 @@ export default function MarketplacePage() {
             tone="warm"
             icon={<Sparkles size={18} />}
             title={`Curated & recommended by @${ref}`}
-            body="They earn 5% of anything you buy through this link, paid direct to their UPI. The artisan's share is unchanged."
+            body="The ledger allocates 5% of a referred sale to the creator. The artisan's share is unchanged."
           />
         )}
 
@@ -206,11 +175,24 @@ export default function MarketplacePage() {
           <div className="min-w-0">
             <PageTitle>Marketplace</PageTitle>
             <PageLede>{t("marketplace_subtitle")}</PageLede>
+            <Metric kind="pieces" value={loading || loadFailed ? 0 : shown.length} label="Matching pieces" />
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-3">
-            <FilterMenu verifiedOnly={verifiedOnly} onChange={setVerifiedOnly} />
-            <SortMenu sort={sort} onChange={setSort} />
+            <FilterMenu
+              verifiedOnly={verifiedOnly}
+              onChange={(next) => {
+                setVerifiedOnly(next);
+                setVisible(PAGE_SIZE);
+              }}
+            />
+            <SortMenu
+              sort={sort}
+              onChange={(next) => {
+                setSort(next);
+                setVisible(PAGE_SIZE);
+              }}
+            />
           </div>
         </div>
 
@@ -220,7 +202,10 @@ export default function MarketplacePage() {
             <FilterTabs
               options={categories}
               value={category}
-              onChange={setCategory}
+              onChange={(next) => {
+                setCategory(next);
+                setVisible(PAGE_SIZE);
+              }}
               ariaLabel="Craft category"
             />
           </div>
@@ -229,36 +214,26 @@ export default function MarketplacePage() {
         {/* -------------------------------------------------------- The grid */}
         <div className="mt-10">
           {loading ? (
-            <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i}>
-                  <div className="kg-shimmer aspect-square rounded-2xl" />
-                  <div className="kg-shimmer mt-4 h-5 w-2/3 rounded" />
-                  <div className="kg-shimmer mt-2 h-3 w-1/2 rounded" />
-                </div>
-              ))}
-            </div>
+            <EditorialState>Loading the collection…</EditorialState>
           ) : loadFailed ? (
-            <EmptyState>
+            <EditorialState>
               {t("mp_load_failed")}
               <button
                 onClick={load}
-                className="kg-press mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-primary px-6 text-[13px] font-semibold text-white hover:bg-primary-dark"
+                className="kg-press-cta ml-3 inline-flex min-h-[44px] items-center rounded-xl bg-primary px-6 text-[13px] font-semibold text-white hover:bg-primary-dark"
               >
                 {t("retry")}
               </button>
-            </EmptyState>
+            </EditorialState>
           ) : shown.length === 0 ? (
-            <EmptyState>
-              {items.length === 0
-                ? t("mp_empty")
-                : "Nothing in this category yet. Try another craft family."}
-            </EmptyState>
+            <EditorialState>
+              {items.length === 0 ? t("mp_empty") : "Nothing in this category yet. Try another craft family."}
+            </EditorialState>
           ) : (
             <>
-              <div className="kg-stagger grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="kg-row grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
                 {shown.slice(0, visible).map((item) => (
-                  <ProductCard key={item.id} item={item} />
+                  <ProductCard className="kg-bento-card" key={item.id} item={item} />
                 ))}
               </div>
 
@@ -266,7 +241,7 @@ export default function MarketplacePage() {
                 <div className="mt-14 flex justify-center">
                   <button
                     onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                    className="kg-press kg-label inline-flex min-h-[52px] items-center rounded-full border border-gray-900/25 px-9 font-medium text-gray-900 hover:border-gray-900/60"
+                    className="kg-press-cta kg-label inline-flex min-h-[52px] items-center rounded-full border border-gray-900/25 px-9 font-medium text-gray-900 hover:border-gray-900/60"
                   >
                     Load more artifacts
                   </button>
@@ -288,19 +263,12 @@ export default function MarketplacePage() {
           </p>
         </div>
       </main>
+      <PublicFooter />
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-
-function EmptyState({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-gray-300 p-12 text-center text-[15px] text-gray-500">
-      {children}
-    </div>
-  );
-}
 
 function Banner({
   tone,
@@ -320,7 +288,7 @@ function Banner({
   const TONES = {
     ok: "border-green-200 bg-green-50 text-green-800",
     quiet: "border-gray-200 bg-card text-gray-600",
-    warm: "border-orange-100 bg-orange-50 text-orange-900",
+    warm: "border-blue-100 bg-blue-50 text-blue-900",
   } as const;
 
   return (
@@ -430,7 +398,7 @@ function SortMenu({ sort, onChange }: { sort: SortKey; onChange: (next: SortKey)
               }}
               className={cn(
                 "block w-full rounded-xl px-3 py-2.5 text-left text-[13px] transition-colors hover:bg-gray-50",
-                sort === option.value ? "font-semibold text-gray-900" : "font-medium text-gray-600"
+                sort === option.value ? "font-semibold text-gray-900" : "font-medium text-gray-600",
               )}
             >
               {option.label}

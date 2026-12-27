@@ -1,4 +1,5 @@
 "use client";
+import { PublicNav, PublicFooter, Metric, EditorialState } from "@/components/Heritage";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -19,7 +20,6 @@ import {
   ShoppingBag,
   IndianRupee,
 } from "lucide-react";
-import { KarigariLogo } from "@/components/ui/KarigariLogo";
 import Image from "next/image";
 import Link from "next/link";
 import { ADVANCE_RATE } from "@/lib/escrow";
@@ -77,6 +77,7 @@ export default function BuyerDashboard() {
   const [tab, setTab] = useState<BuyerTab>("board");
   /** Reported up by <BuyerOrders>, purely so the heading can count them. */
   const [orderCount, setOrderCount] = useState(0);
+  const [boardCount, setBoardCount] = useState(0);
   const [demands, setDemands] = useState<PostedDemand[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -84,9 +85,9 @@ export default function BuyerDashboard() {
   const [toast, setToast] = useState<string | null>(null);
 
   // The artisan-match panel is an explicit simulation, kept per demand.
-  const [quoteState, setQuoteState] = useState<
-    Record<string, "pending" | "quoted" | "accepted" | "paid">
-  >({});
+  const [quoteState, setQuoteState] = useState<Record<string, "pending" | "quoted" | "accepted" | "paid">>(
+    {},
+  );
 
   /**
    * Real listed stock per demand, from /api/demand/match. Replaces the old
@@ -128,15 +129,19 @@ export default function BuyerDashboard() {
     return () => clearTimeout(kickoff);
   }, []);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
     try {
-      const res = await fetch("/api/demand?status=ALL&limit=100", { cache: "no-store" });
+      const res = await fetch("/api/demand?status=ALL&limit=100&includeTotal=1", { cache: "no-store" });
       const data = await res.json();
-      if (data.success) {
-        setDemands(data.demands ?? []);
-        setSelectedId((cur) => cur ?? data.demands?.[0]?.id ?? null);
-      }
+      if (!res.ok || !data.success) throw Error("Board unavailable");
+      setDemands(data.demands ?? []);
+      setBoardCount(data.total ?? data.demands?.length ?? 0);
+      setSelectedId((cur) => cur ?? data.demands?.[0]?.id ?? null);
     } catch (e) {
+      setFailed(true);
       console.error("Failed to load demands", e);
     } finally {
       setLoading(false);
@@ -158,11 +163,11 @@ export default function BuyerDashboard() {
 
   const myDemands = useMemo(
     () => demands.filter((d) => (d.buyerName || "").toLowerCase() === buyerName.toLowerCase()),
-    [demands, buyerName]
+    [demands, buyerName],
   );
   const otherDemands = useMemo(
     () => demands.filter((d) => (d.buyerName || "").toLowerCase() !== buyerName.toLowerCase()),
-    [demands, buyerName]
+    [demands, buyerName],
   );
 
   const selected = demands.find((d) => d.id === selectedId) || null;
@@ -196,11 +201,12 @@ export default function BuyerDashboard() {
     localStorage.setItem(BUYER_NAME_KEY, demand.buyerName || buyerName);
     if (demand.buyerName) setBuyerName(demand.buyerName);
     setDemands((prev) => [demand, ...prev]);
+    setBoardCount((count) => count + 1);
     setSelectedId(demand.id);
     setToast(
       notified > 0
         ? `${t("demand_posted")} ${notified} ${t("artisans_alerted")}`
-        : `${t("demand_posted")} ${t("no_artisan_matched")}`
+        : `${t("demand_posted")} ${t("no_artisan_matched")}`,
     );
   };
 
@@ -264,20 +270,18 @@ export default function BuyerDashboard() {
     : { air: 450, surface: 200 };
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] font-sans pb-16">
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-4 border-b border-gray-200/60 bg-[var(--color-background)]/90 px-4 py-4 backdrop-blur-md sm:px-8">
+    <div className="kg-public min-h-screen font-sans pb-16">
+      <PublicNav />
+      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 pt-6">
         <div className="flex items-center gap-4 min-w-0">
-          <KarigariLogo variant="dark" showWordmark={true} size={28} />
           <span className="text-gray-300 font-light text-xl hidden sm:inline">|</span>
-          <span className="font-bold text-primary tracking-wide hidden sm:inline">
-            B2B MARKETPLACE
-          </span>
+          <span className="font-bold text-primary tracking-wide hidden sm:inline">B2B MARKETPLACE</span>
         </div>
         <div className="flex items-center gap-2 min-w-0">
-          <Avatar name={buyerName} size={32} />
+          <Avatar eager name={buyerName} size={32} />
           <div className="hidden sm:block min-w-0">
             <div className="text-sm font-bold text-gray-900 truncate">{buyerName}</div>
-            <div className="text-[10px] text-gray-500 font-medium">{t("verified_buyer")}</div>
+            <div className="text-[10px] text-gray-500 font-medium">Buyer profile</div>
           </div>
 
           <button
@@ -320,16 +324,21 @@ export default function BuyerDashboard() {
             <h1 className="kg-display text-[32px] leading-tight text-gray-900 sm:text-[40px]">
               {tab === "board" ? t("my_demand_requests") : t("my_orders_title")}
             </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {tab === "board"
-                ? `${myDemands.length} ${t("posted_by_you")} · ${boardStats.openCount} ${t("open_on_board")}`
-                : t("my_orders_subtitle").replace("{count}", String(orderCount))}
-            </p>
+            {tab === "board" ? (
+              <Metric kind="board" value={boardCount} label={t("tab_demand_board")} />
+            ) : (
+              <Metric kind="orders" value={orderCount} label={t("tab_my_orders")} />
+            )}{" "}
+            {tab === "board" && (
+              <p className="text-sm text-gray-500">
+                {myDemands.length} {t("posted_by_you")} · {boardStats.openCount} {t("open_on_board")}
+              </p>
+            )}
           </div>
           {tab === "board" && (
             <button
               onClick={() => setIsFormOpen(true)}
-              className="bg-primary-dark text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm hover:bg-primary transition-colors flex items-center gap-2"
+              className="kg-press-cta bg-primary-dark text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm hover:bg-primary transition-colors flex items-center gap-2"
             >
               <Package size={16} /> {t("post_new_demand")}
             </button>
@@ -339,449 +348,441 @@ export default function BuyerDashboard() {
         {tab === "orders" ? (
           <BuyerOrders buyerName={buyerName} onCount={setOrderCount} />
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-6">
-            {loading && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-10 flex items-center justify-center text-gray-400">
-                <Loader2 size={20} className="animate-spin" />
-              </div>
-            )}
-
-            {!loading && demands.length === 0 && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center">
-                <Package className="mx-auto text-gray-300 mb-3" size={32} />
-                <p className="text-gray-500 font-medium text-sm">{t("no_demands_yet")}</p>
-              </div>
-            )}
-
-            {/* Demand tickets — real rows from the shared board */}
-            {[...myDemands, ...otherDemands].map((demand) => {
-              const isSelected = demand.id === selectedId;
-              const demandState = quoteState[demand.id] || "pending";
-              const mine = (demand.buyerName || "").toLowerCase() === buyerName.toLowerCase();
-
-              return (
-                <div
-                  key={demand.id}
-                  className={cn(
-                    "bg-white rounded-2xl border shadow-card overflow-hidden transition-colors",
-                    isSelected ? "border-primary" : "border-gray-200"
-                  )}
-                >
-                  <button
-                    onClick={() => setSelectedId(isSelected ? null : demand.id)}
-                    className="w-full text-left p-6 border-b border-gray-100 flex flex-wrap justify-between items-start gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center flex-wrap gap-2 mb-2">
-                        <span
-                          className={cn(
-                            "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider",
-                            demand.status === "OPEN"
-                              ? "bg-green-50 text-green-700"
-                              : demand.status === "MATCHED"
-                                ? "bg-blue-50 text-blue-700"
-                                : "bg-gray-100 text-gray-600"
-                          )}
-                        >
-                          {demand.status === "OPEN" ? t("active_search") : demand.status}
-                        </span>
-                        <span className="text-xs text-gray-500 font-bold font-mono">
-                          REQ-{demand.id.slice(0, 6).toUpperCase()}
-                        </span>
-                        {mine && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-mint)] text-primary uppercase tracking-wider">
-                            {t("yours")}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-xl font-bold text-gray-900">
-                        {demand.quantity} × {demand.craftType}
-                      </h3>
-                      <div className="text-sm text-gray-500 mt-1 flex flex-wrap gap-4">
-                        {demand.location && (
-                          <span className="flex items-center gap-1">
-                            <MapPin size={14} /> {demand.location}
-                          </span>
-                        )}
-                        <span className="flex items-center gap-1">
-                          <TrendingUp size={14} /> {t("target")}: {priceLabel(demand)}
-                        </span>
-                        {demand.festival && (
-                          <span className="flex items-center gap-1">
-                            <CalendarDays size={14} /> {demand.festival}
-                          </span>
-                        )}
-                      </div>
-                      {(demand.material || demand.color) && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {demand.material && (
-                            <span className="rounded-full bg-[var(--color-mint)] px-2.5 py-1 text-[11px] font-bold text-primary">
-                              {demand.material}
-                            </span>
-                          )}
-                          {demand.color && (
-                            <span className="rounded-full bg-[var(--color-mint)] px-2.5 py-1 text-[11px] font-bold text-primary">
-                              {demand.color}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {demand.description && (
-                        <p className="text-sm text-gray-600 mt-2 leading-relaxed">
-                          {demand.description}
-                        </p>
-                      )}
-                      {demand.notes && (
-                        <p className="text-sm text-gray-600 mt-2 leading-relaxed">{demand.notes}</p>
-                      )}
-                    </div>
-
-                    {/* The buyer's own reference photo. Guarded: a demand posted
-                        without one renders no <Image> at all. */}
-                    {demand.referenceImageUrl && (
-                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                        <Image
-                          src={demand.referenceImageUrl}
-                          alt={t("demand_reference_image")}
-                          fill
-                          sizes="80px"
-                          unoptimized={demand.referenceImageUrl.startsWith("data:") || demand.referenceImageUrl.startsWith("/api/")}
-                          className="object-cover"
-                        />
-                      </div>
-                    )}
-                    <span className="text-xs text-gray-400 font-medium shrink-0">
-                      {new Date(demand.createdAt).toLocaleDateString("en-GB")}
-                    </span>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-6">
+              {loading ? (
+                <EditorialState>Loading requests…</EditorialState>
+              ) : failed ? (
+                <EditorialState>
+                  The demand board is unavailable.
+                  <button className="kg-press-cta" onClick={() => void load()}>
+                    {t("retry")}
                   </button>
+                </EditorialState>
+              ) : (
+                !demands.length && <EditorialState>{t("no_demands_yet")}</EditorialState>
+              )}
+              {/* Demand tickets — real rows from the shared board */}
+              {[...myDemands, ...otherDemands].map((demand) => {
+                const isSelected = demand.id === selectedId;
+                const demandState = quoteState[demand.id] || "pending";
+                const mine = (demand.buyerName || "").toLowerCase() === buyerName.toLowerCase();
 
-                  {/* Track is available to anyone looking at the board, but it
-                      is the buyer's own requests it exists for. */}
-                  <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-6 py-3">
-                    <button
-                      onClick={() => toggleTracking(demand.id)}
-                      className="kg-press inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-xs font-bold text-primary hover:bg-[var(--color-mint)]"
-                    >
-                      <Truck size={14} />
-                      {t("track_order")}
-                      {trackOpen[demand.id] ? (
-                        <ChevronUp size={14} />
-                      ) : (
-                        <ChevronDown size={14} />
-                      )}
-                    </button>
-                    {tracking[demand.id] && (
-                      <span className="text-xs font-medium text-gray-500">
-                        {t("track_units_fulfilled")
-                          .replace("{done}", String(tracking[demand.id].fulfilled))
-                          .replace("{total}", String(tracking[demand.id].requested))}
-                      </span>
+                return (
+                  <div
+                    key={demand.id}
+                    className={cn(
+                      "kg-bento-card bg-white rounded-2xl border shadow-card overflow-hidden transition-colors",
+                      isSelected ? "border-primary" : "border-gray-200",
                     )}
-                  </div>
-
-                  {trackOpen[demand.id] && (
-                    <div className="bg-gray-50 p-6">
-                      <h4 className="mb-4 flex items-center gap-2 text-sm font-bold text-gray-700">
-                        <Truck size={16} className="text-primary" /> {t("track_title")}
-                      </h4>
-                      {trackError[demand.id] ? (
-                        <p className="text-sm text-gray-500">{trackError[demand.id]}</p>
-                      ) : tracking[demand.id] ? (
-                        <OrderTimeline data={tracking[demand.id]} />
-                      ) : (
-                        <div className="flex items-center gap-2 py-6 text-sm text-gray-500">
-                          <Loader2 size={16} className="animate-spin" />
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {isSelected && (
-                    <div className="p-6 bg-gray-50">
-                      {demandState !== "quoted" &&
-                      demandState !== "accepted" &&
-                      demandState !== "paid" ? (
-                        <div className="text-center py-8">
-                          <Search className="mx-auto text-gray-300 mb-3" size={32} />
-                          <p className="text-gray-500 font-medium text-sm mb-4">
-                            {matchError[demand.id] || t("matchmaker_searching")}
-                          </p>
-                          <button
-                            onClick={() => findMatches(demand.id)}
-                            className="text-xs font-bold bg-white text-primary px-4 py-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+                  >
+                    <button
+                      onClick={() => setSelectedId(isSelected ? null : demand.id)}
+                      className="w-full text-left p-6 border-b border-gray-100 flex flex-wrap justify-between items-start gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center flex-wrap gap-2 mb-2">
+                          <span
+                            className={cn(
+                              "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider",
+                              demand.status === "OPEN"
+                                ? "bg-green-50 text-green-700"
+                                : demand.status === "MATCHED"
+                                  ? "bg-blue-50 text-blue-700"
+                                  : "bg-gray-100 text-gray-600",
+                            )}
                           >
-                            {t("find_artisan_match")}
-                          </button>
+                            {demand.status === "OPEN" ? t("active_search") : demand.status}
+                          </span>
+                          <span className="text-xs text-gray-500 font-bold font-mono">
+                            REQ-{demand.id.slice(0, 6).toUpperCase()}
+                          </span>
+                          {mine && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-mint)] text-primary uppercase tracking-wider">
+                              {t("yours")}
+                            </span>
+                          )}
                         </div>
-                      ) : (
-                        <div className="space-y-4">
-                          <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-gray-700">
-                            <CheckCircle2 className="text-green-500" size={18} /> {t("match_found")}
-                            {scoredBy[demand.id] && (
-                              <span className="text-xs font-medium text-gray-500">
-                                ·{" "}
-                                {scoredBy[demand.id] === "reference"
-                                  ? t("demand_matched_on_reference")
-                                  : t("demand_matched_on_text")}
+                        <h3 className="text-xl font-bold text-gray-900">
+                          {demand.quantity} × {demand.craftType}
+                        </h3>
+                        <div className="text-sm text-gray-500 mt-1 flex flex-wrap gap-4">
+                          {demand.location && (
+                            <span className="flex items-center gap-1">
+                              <MapPin size={14} /> {demand.location}
+                            </span>
+                          )}
+                          <span className="flex items-center gap-1">
+                            <TrendingUp size={14} /> {t("target")}: {priceLabel(demand)}
+                          </span>
+                          {demand.festival && (
+                            <span className="flex items-center gap-1">
+                              <CalendarDays size={14} /> {demand.festival}
+                            </span>
+                          )}
+                        </div>
+                        {(demand.material || demand.color) && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {demand.material && (
+                              <span className="rounded-full bg-[var(--color-mint)] px-2.5 py-1 text-[11px] font-bold text-primary">
+                                {demand.material}
+                              </span>
+                            )}
+                            {demand.color && (
+                              <span className="rounded-full bg-[var(--color-mint)] px-2.5 py-1 text-[11px] font-bold text-primary">
+                                {demand.color}
                               </span>
                             )}
                           </div>
+                        )}
+                        {demand.description && (
+                          <p className="text-sm text-gray-600 mt-2 leading-relaxed">{demand.description}</p>
+                        )}
+                        {demand.notes && (
+                          <p className="text-sm text-gray-600 mt-2 leading-relaxed">{demand.notes}</p>
+                        )}
+                      </div>
 
-                          {/* Real listed stock, straight from the DB. Each row
+                      {/* The buyer's own reference photo. Guarded: a demand posted
+                        without one renders no <Image> at all. */}
+                      {demand.referenceImageUrl && (
+                        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                          <Image
+                            loading="eager"
+                            src={demand.referenceImageUrl}
+                            alt={t("demand_reference_image")}
+                            fill
+                            sizes="80px"
+                            unoptimized={
+                              demand.referenceImageUrl.startsWith("data:") ||
+                              demand.referenceImageUrl.startsWith("/api/")
+                            }
+                            className="object-cover"
+                          />
+                        </div>
+                      )}
+                      <span className="text-xs text-gray-400 font-medium shrink-0">
+                        {new Date(demand.createdAt).toLocaleDateString("en-GB")}
+                      </span>
+                    </button>
+
+                    {/* Track is available to anyone looking at the board, but it
+                      is the buyer's own requests it exists for. */}
+                    <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-6 py-3">
+                      <button
+                        onClick={() => toggleTracking(demand.id)}
+                        className="kg-press inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-xs font-bold text-primary hover:bg-[var(--color-mint)]"
+                      >
+                        <Truck size={14} />
+                        {t("track_order")}
+                        {trackOpen[demand.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      </button>
+                      {tracking[demand.id] && (
+                        <span className="text-xs font-medium text-gray-500">
+                          {t("track_units_fulfilled")
+                            .replace("{done}", String(tracking[demand.id].fulfilled))
+                            .replace("{total}", String(tracking[demand.id].requested))}
+                        </span>
+                      )}
+                    </div>
+
+                    {trackOpen[demand.id] && (
+                      <div className="bg-gray-50 p-6">
+                        <h4 className="mb-4 flex items-center gap-2 text-sm font-bold text-gray-700">
+                          <Truck size={16} className="text-primary" /> {t("track_title")}
+                        </h4>
+                        {trackError[demand.id] ? (
+                          <p className="text-sm text-gray-500">{trackError[demand.id]}</p>
+                        ) : tracking[demand.id] ? (
+                          <OrderTimeline data={tracking[demand.id]} />
+                        ) : (
+                          <div className="flex items-center gap-2 py-6 text-sm text-gray-500">
+                            <Loader2 size={16} className="animate-spin" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {isSelected && (
+                      <div className="p-6 bg-gray-50">
+                        {demandState !== "quoted" && demandState !== "accepted" && demandState !== "paid" ? (
+                          <div className="text-center py-8">
+                            <Search className="mx-auto text-gray-300 mb-3" size={32} />
+                            <p className="text-gray-500 font-medium text-sm mb-4">
+                              {matchError[demand.id] || t("matchmaker_searching")}
+                            </p>
+                            <button
+                              onClick={() => findMatches(demand.id)}
+                              className="text-xs font-bold bg-white text-primary px-4 py-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+                            >
+                              {t("find_artisan_match")}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-4">
+                            <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-gray-700">
+                              <CheckCircle2 className="text-green-500" size={18} /> {t("match_found")}
+                              {scoredBy[demand.id] && (
+                                <span className="text-xs font-medium text-gray-500">
+                                  ·{" "}
+                                  {scoredBy[demand.id] === "reference"
+                                    ? t("demand_matched_on_reference")
+                                    : t("demand_matched_on_text")}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Real listed stock, straight from the DB. Each row
                               is an actual CraftItem an artisan has published,
                               at the price they are genuinely asking. */}
-                          {(matches[demand.id] ?? []).map((match) => (
-                            <div
-                              key={match.id}
-                              className="bg-white border border-gray-200 rounded-xl p-5 shadow-card mb-4"
-                            >
-                              <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <Avatar name={match.artisanName} src={match.photoUrl} size={48} />
-                                  <div className="min-w-0">
-                                    <div className="font-bold text-gray-900 flex items-center gap-2">
-                                      <span className="truncate">{match.artisanName}</span>
-                                      <ShieldCheck size={14} className="text-blue-500 shrink-0" />
-                                    </div>
-                                    <div className="text-xs text-gray-500 truncate">
-                                      {match.clusterName || match.location || match.craftType}
-                                      {match.experienceYears
-                                        ? ` · ${match.experienceYears} ${t("years_experience")}`
-                                        : ""}
+                            {(matches[demand.id] ?? []).map((match) => (
+                              <div
+                                key={match.id}
+                                className="bg-white border border-gray-200 rounded-xl p-5 shadow-card mb-4"
+                              >
+                                <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <Avatar eager name={match.artisanName} src={match.photoUrl} size={48} />
+                                    <div className="min-w-0">
+                                      <div className="font-bold text-gray-900 flex items-center gap-2">
+                                        <span className="truncate">{match.artisanName}</span>
+                                        <ShieldCheck size={14} className="text-blue-500 shrink-0" />
+                                      </div>
+                                      <div className="text-xs text-gray-500 truncate">
+                                        {match.clusterName || match.location || match.craftType}
+                                        {match.experienceYears
+                                          ? ` · ${match.experienceYears} ${t("years_experience")}`
+                                          : ""}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                                <div className="text-right shrink-0">
-                                  <div className="text-sm font-bold text-gray-500">
-                                    {t("listed_price")}
-                                  </div>
-                                  {/* font-sans: the rupee glyph is absent from
+                                  <div className="text-right shrink-0">
+                                    <div className="text-sm font-bold text-gray-500">{t("listed_price")}</div>
+                                    {/* font-sans: the rupee glyph is absent from
                                       the serif face and renders as tofu there. */}
-                                  <div className="text-2xl font-black text-primary font-sans">
-                                    {rupees(match.price)}
-                                    <span className="text-sm font-normal text-gray-500">
-                                      {" "}
-                                      / {t("unit")}
-                                    </span>
+                                    <div className="text-2xl font-black text-primary font-sans">
+                                      {rupees(match.price)}
+                                      <span className="text-sm font-normal text-gray-500">
+                                        {" "}
+                                        / {t("unit")}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
 
-                              <div className="flex flex-wrap items-center gap-3">
-                                {match.image && (
-                                  <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-200 shrink-0">
-                                    <Image
-                                      src={match.image}
-                                      alt={match.craftType}
-                                      fill
-                                      sizes="64px"
-                                      unoptimized={match.image.startsWith("data:") || match.image.startsWith("/api/")}
-                                      className="object-cover"
-                                    />
-                                  </div>
-                                )}
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-bold text-gray-900 truncate">
-                                    {match.craftType}
-                                  </p>
-                                  {/* Patch ID is private — the buyer sees it in
+                                <div className="flex flex-wrap items-center gap-3">
+                                  {match.image && (
+                                    <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-200 shrink-0">
+                                      <Image
+                                        loading="eager"
+                                        src={match.image}
+                                        alt={match.craftType}
+                                        fill
+                                        sizes="64px"
+                                        unoptimized={
+                                          match.image.startsWith("data:") || match.image.startsWith("/api/")
+                                        }
+                                        className="object-cover"
+                                      />
+                                    </div>
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-bold text-gray-900 truncate">
+                                      {match.craftType}
+                                    </p>
+                                    {/* Patch ID is private — the buyer sees it in
                                       My Orders only after they buy this piece,
                                       never while browsing matches. */}
-                                </div>
-                                {/* `?demand=` rides through to create-order and
+                                  </div>
+                                  {/* `?demand=` rides through to create-order and
                                     verify-payment, so the purchase shows up
                                     under this request in My Orders. */}
-                                <Link
-                                  href={`/marketplace/product/${match.id}?demand=${encodeURIComponent(demand.id)}`}
-                                  className="text-xs font-bold bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors whitespace-nowrap shrink-0"
-                                >
-                                  {t("view_listing")}
-                                </Link>
+                                  <Link
+                                    href={`/marketplace/product/${match.id}?demand=${encodeURIComponent(demand.id)}`}
+                                    className="text-xs font-bold bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors whitespace-nowrap shrink-0"
+                                  >
+                                    {t("view_listing")}
+                                  </Link>
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            ))}
 
-                          <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-card">
-                            <div className="bg-[var(--color-mint)] rounded-lg p-4 mb-4 border border-[var(--color-sage)]/50">
-                              <h4 className="text-xs font-bold text-primary uppercase tracking-wider mb-2 flex items-center gap-2">
-                                <TrendingUp size={14} /> {t("fair_wage_guarantee")}
-                              </h4>
-                              <p className="text-sm text-primary/90 leading-relaxed">
-                                {t("fair_wage_guarantee_body")}
-                              </p>
-                            </div>
+                            <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-card">
+                              <div className="bg-[var(--color-mint)] rounded-lg p-4 mb-4 border border-[var(--color-sage)]/50">
+                                <h4 className="text-xs font-bold text-primary uppercase tracking-wider mb-2 flex items-center gap-2">
+                                  <TrendingUp size={14} /> {t("fair_wage_guarantee")}
+                                </h4>
+                                <p className="text-sm text-primary/90 leading-relaxed">
+                                  {t("fair_wage_guarantee_body")}
+                                </p>
+                              </div>
 
-                            {demandState === "accepted" || demandState === "paid" ? (
-                              <div className="mt-4 animate-fade-in-up space-y-4">
-                                {/* WI5 — Advance payment summary. Replaces the
+                              {demandState === "accepted" || demandState === "paid" ? (
+                                <div className="mt-4 animate-fade-in-up space-y-4">
+                                  {/* WI5 — Advance payment summary. Replaces the
                                     old LogisticsMap iframe. Numbers come from
                                     src/lib/escrow so the 40 % shown here is the
                                     exact figure the settlement engine will
                                     release on dispatch. */}
-                                <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-card">
-                                  <h4 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
-                                    <IndianRupee size={16} className="text-primary" />
-                                    {t("payment_summary")}
-                                  </h4>
+                                  <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-card">
+                                    <h4 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+                                      <IndianRupee size={16} className="text-primary" />
+                                      {t("payment_summary")}
+                                    </h4>
 
-                                  <div className="space-y-3">
-                                    <div className="flex justify-between text-sm">
-                                      <span className="text-gray-600">
-                                        {t("total_order_value")}
-                                      </span>
-                                      <span className="font-bold text-gray-900 font-sans">
-                                        {rupees(demand.targetPriceMax ?? demand.targetPriceMin ?? 0)}
-                                      </span>
+                                    <div className="space-y-3">
+                                      <div className="flex justify-between text-sm">
+                                        <span className="text-gray-600">{t("total_order_value")}</span>
+                                        <span className="font-bold text-gray-900 font-sans">
+                                          {rupees(demand.targetPriceMax ?? demand.targetPriceMin ?? 0)}
+                                        </span>
+                                      </div>
+                                      <div className="flex justify-between text-sm border-t border-gray-100 pt-3">
+                                        <span className="text-primary font-bold">
+                                          {t("advance_payment")} ({Math.round(ADVANCE_RATE * 100)}%)
+                                        </span>
+                                        <span className="font-black text-primary text-lg font-sans">
+                                          {rupees(
+                                            Math.round(
+                                              (demand.targetPriceMax ?? demand.targetPriceMin ?? 0) *
+                                                ADVANCE_RATE,
+                                            ),
+                                          )}
+                                        </span>
+                                      </div>
+                                      <p className="text-[11px] text-gray-500 leading-relaxed">
+                                        {t("advance_payment_note")}
+                                      </p>
                                     </div>
-                                    <div className="flex justify-between text-sm border-t border-gray-100 pt-3">
-                                      <span className="text-primary font-bold">
-                                        {t("advance_payment")} ({Math.round(ADVANCE_RATE * 100)}%)
-                                      </span>
-                                      <span className="font-black text-primary text-lg font-sans">
+
+                                    {demandState !== "paid" ? (
+                                      <button
+                                        onClick={() =>
+                                          setQuoteState((prev) => ({ ...prev, [demand.id]: "paid" }))
+                                        }
+                                        className="mt-4 w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-primary-dark transition-colors shadow-sm flex items-center justify-center gap-2"
+                                      >
+                                        <IndianRupee size={16} />
+                                        {t("pay_advance_cta")}{" "}
                                         {rupees(
                                           Math.round(
                                             (demand.targetPriceMax ?? demand.targetPriceMin ?? 0) *
-                                              ADVANCE_RATE
-                                          )
+                                              ADVANCE_RATE,
+                                          ),
                                         )}
-                                      </span>
-                                    </div>
-                                    <p className="text-[11px] text-gray-500 leading-relaxed">
-                                      {t("advance_payment_note")}
-                                    </p>
-                                  </div>
-
-                                  {demandState !== "paid" ? (
-                                    <button
-                                      onClick={() =>
-                                        setQuoteState((prev) => ({ ...prev, [demand.id]: "paid" }))
-                                      }
-                                      className="mt-4 w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-primary-dark transition-colors shadow-sm flex items-center justify-center gap-2"
-                                    >
-                                      <IndianRupee size={16} />
-                                      {t("pay_advance_cta")}{" "}
-                                      {rupees(
-                                        Math.round(
-                                          (demand.targetPriceMax ?? demand.targetPriceMin ?? 0) *
-                                            ADVANCE_RATE
-                                        )
-                                      )}
-                                    </button>
-                                  ) : (
-                                    <div className="mt-4 bg-[var(--color-mint)] border border-[var(--color-sage)] rounded-xl p-4 flex items-start gap-3">
-                                      <CheckCircle2
-                                        size={20}
-                                        className="text-primary shrink-0 mt-0.5"
-                                      />
-                                      <div>
-                                        <p className="font-bold text-primary text-sm">
-                                          {t("advance_paid_confirmation")}
-                                        </p>
-                                        <p className="text-xs text-primary/70 mt-1">
-                                          {t("production_started_note")}
-                                        </p>
+                                      </button>
+                                    ) : (
+                                      <div className="mt-4 bg-[var(--color-mint)] border border-[var(--color-sage)] rounded-xl p-4 flex items-start gap-3">
+                                        <CheckCircle2 size={20} className="text-primary shrink-0 mt-0.5" />
+                                        <div>
+                                          <p className="font-bold text-primary text-sm">
+                                            {t("advance_paid_confirmation")}
+                                          </p>
+                                          <p className="text-xs text-primary/70 mt-1">
+                                            {t("production_started_note")}
+                                          </p>
+                                        </div>
                                       </div>
-                                    </div>
-                                  )}
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            ) : (
-                              <div className="flex flex-wrap gap-3">
-                                <button
-                                  onClick={() =>
-                                    setQuoteState((prev) => ({ ...prev, [demand.id]: "accepted" }))
-                                  }
-                                  className="flex-1 min-w-[180px] bg-primary text-white py-3 rounded-xl font-bold hover:bg-primary-dark transition-colors shadow-sm"
-                                >
-                                  {t("accept_quote")}
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    setQuoteState((prev) => ({ ...prev, [demand.id]: "pending" }))
-                                  }
-                                  className="flex-1 min-w-[180px] bg-white border border-gray-200 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-50 transition-colors shadow-sm"
-                                >
-                                  {t("negotiate")}
-                                </button>
-                              </div>
-                            )}
+                              ) : (
+                                <div className="flex flex-wrap gap-3">
+                                  <button
+                                    onClick={() =>
+                                      setQuoteState((prev) => ({ ...prev, [demand.id]: "accepted" }))
+                                    }
+                                    className="flex-1 min-w-[180px] bg-primary text-white py-3 rounded-xl font-bold hover:bg-primary-dark transition-colors shadow-sm"
+                                  >
+                                    {t("accept_quote")}
+                                  </button>
+                                  <button
+                                    onClick={() =>
+                                      setQuoteState((prev) => ({ ...prev, [demand.id]: "pending" }))
+                                    }
+                                    className="flex-1 min-w-[180px] bg-white border border-gray-200 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-50 transition-colors shadow-sm"
+                                  >
+                                    {t("negotiate")}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="space-y-6">
+              <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-card">
+                <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-1">
+                  {t("shipping_estimates")}
+                </h3>
+                <p className="text-xs text-gray-500 mb-4">
+                  {selected
+                    ? `${selected.quantity} ${t("units")} → ${selected.location || t("unspecified")}`
+                    : t("select_a_demand")}
+                </p>
+
+                <div className="space-y-4">
+                  <div className="border border-gray-100 rounded-xl p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
+                        <Truck size={16} className="text-gray-500" /> {t("standard_air")}
+                      </div>
+                      <div className="font-bold text-gray-900">{rupees(shipping.air)}</div>
                     </div>
-                  )}
+                    <div className="text-xs text-gray-500">{t("standard_air_body")}</div>
+                  </div>
+
+                  <div className="border-2 border-primary bg-[var(--color-mint)] rounded-xl p-4 relative overflow-hidden">
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
+                      <span className="bg-primary rounded-full text-white text-[10px] font-bold px-2 py-1 uppercase">
+                        {t("recommended")}
+                      </span>
+                      <div className="flex items-center gap-2 font-bold text-primary text-sm">
+                        <Leaf size={16} /> {t("eco_surface")}
+                      </div>
+                      <div className="font-bold text-primary">{rupees(shipping.surface)}</div>
+                    </div>
+                    <div className="text-xs text-gray-600 mb-2">{t("eco_surface_body")}</div>
+                    <div className="inline-flex items-center gap-1 bg-green-100 text-green-800 px-2 py-1 rounded text-[10px] font-bold">
+                      ↓ 40% {t("carbon_emissions")}
+                    </div>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+              </div>
 
-          <div className="space-y-6">
-            <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-card">
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-1">
-                {t("shipping_estimates")}
-              </h3>
-              <p className="text-xs text-gray-500 mb-4">
-                {selected
-                  ? `${selected.quantity} ${t("units")} → ${selected.location || t("unspecified")}`
-                  : t("select_a_demand")}
-              </p>
-
-              <div className="space-y-4">
-                <div className="border border-gray-100 rounded-xl p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-2 font-bold text-gray-900 text-sm">
-                      <Truck size={16} className="text-gray-500" /> {t("standard_air")}
-                    </div>
-                    <div className="font-bold text-gray-900">{rupees(shipping.air)}</div>
+              {/* Live board stats — computed from the same demand rows */}
+              <div className="bg-primary-dark text-white p-6 rounded-2xl shadow-card relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
+                <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2 relative z-10">
+                  {t("b2b_market_insights")}
+                </h3>
+                <p className="text-sm text-white/80 mb-4 relative z-10">
+                  {boardStats.topCraft
+                    ? `${t("most_wanted")}: ${boardStats.topCraft} (${boardStats.topUnits} ${t("units")}).`
+                    : t("board_quiet")}
+                </p>
+                <div className="grid grid-cols-2 gap-3 relative z-10">
+                  <div className="bg-white/10 p-3 rounded-xl border border-white/10">
+                    <div className="text-2xl font-black mb-1">{boardStats.openCount}</div>
+                    <div className="text-xs font-medium text-white/70">{t("open_requests")}</div>
                   </div>
-                  <div className="text-xs text-gray-500">{t("standard_air_body")}</div>
-                </div>
-
-                <div className="border-2 border-primary bg-[var(--color-mint)] rounded-xl p-4 relative overflow-hidden">
-                  <div className="absolute top-0 right-0 bg-primary text-white text-[9px] font-bold px-2 py-1 rounded-bl-lg uppercase tracking-wider">
-                    {t("recommended")}
-                  </div>
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-2 font-bold text-primary text-sm">
-                      <Leaf size={16} /> {t("eco_surface")}
-                    </div>
-                    <div className="font-bold text-primary">{rupees(shipping.surface)}</div>
-                  </div>
-                  <div className="text-xs text-gray-600 mb-2">{t("eco_surface_body")}</div>
-                  <div className="inline-flex items-center gap-1 bg-green-100 text-green-800 px-2 py-1 rounded text-[10px] font-bold">
-                    ↓ 40% {t("carbon_emissions")}
+                  <div className="bg-white/10 p-3 rounded-xl border border-white/10">
+                    <div className="text-2xl font-black mb-1">{boardStats.units}</div>
+                    <div className="text-xs font-medium text-white/70">{t("units_wanted")}</div>
                   </div>
                 </div>
               </div>
             </div>
-
-            {/* Live board stats — computed from the same demand rows */}
-            <div className="bg-primary-dark text-white p-6 rounded-2xl shadow-card relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2 relative z-10">
-                {t("b2b_market_insights")}
-              </h3>
-              <p className="text-sm text-white/80 mb-4 relative z-10">
-                {boardStats.topCraft
-                  ? `${t("most_wanted")}: ${boardStats.topCraft} (${boardStats.topUnits} ${t("units")}).`
-                  : t("board_quiet")}
-              </p>
-              <div className="grid grid-cols-2 gap-3 relative z-10">
-                <div className="bg-white/10 p-3 rounded-xl border border-white/10">
-                  <div className="text-2xl font-black mb-1">{boardStats.openCount}</div>
-                  <div className="text-xs font-medium text-white/70">{t("open_requests")}</div>
-                </div>
-                <div className="bg-white/10 p-3 rounded-xl border border-white/10">
-                  <div className="text-2xl font-black mb-1">{boardStats.units}</div>
-                  <div className="text-xs font-medium text-white/70">{t("units_wanted")}</div>
-                </div>
-              </div>
-            </div>
           </div>
-        </div>
         )}
       </main>
+      <PublicFooter />
 
       <PostDemandModal
         isOpen={isFormOpen}

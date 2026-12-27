@@ -7,6 +7,7 @@
     "build": "next build --webpack",
     "postinstall": "prisma generate",
     "start": "next start",
+    "test": "tsx --test tests/heritage.test.ts",
     "lint": "eslint",
     "seed": "tsx prisma/seed.ts",
     "verify:schemes": "tsx scripts/verify-schemes.ts"
@@ -37,6 +38,7 @@
     "twilio": "^6.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.4.3",
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",

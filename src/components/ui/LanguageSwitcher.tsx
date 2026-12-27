@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, Globe } from "lucide-react";
 import { useLanguage, type Language } from "@/lib/translations";
 import { cn } from "@/lib/utils";
@@ -25,18 +25,35 @@ const OPTIONS: { code: Language; label: string }[] = [
 
 export function LanguageSwitcher({ className }: { className?: string }) {
   const { language, changeLanguage } = useLanguage();
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"hover" | "pinned" | null>(null);
+  const open = mode !== null;
+  const trigger = useRef<HTMLButtonElement>(null);
 
   return (
     <div
       className={cn("relative", className)}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse" && !open) setMode("hover");
+      }}
+      onPointerLeave={() => {
+        if (mode === "hover") setMode(null);
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setMode(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setMode(null);
+          trigger.current?.focus();
+        }
+      }}
     >
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-haspopup="menu"
+        ref={trigger}
+        aria-label="Language"
+        onClick={() => setMode(mode === "pinned" ? null : "pinned")}
         aria-expanded={open}
         className="flex items-center gap-1.5 py-2 text-sm font-bold text-gray-600 hover:text-primary transition-colors"
       >
@@ -54,11 +71,12 @@ export function LanguageSwitcher({ className }: { className?: string }) {
                 type="button"
                 onClick={() => {
                   changeLanguage(option.code);
-                  setOpen(false);
+                  setMode(null);
+                  trigger.current?.focus();
                 }}
                 className={cn(
                   "block w-full text-left px-4 py-2 text-sm font-medium hover:bg-gray-50 transition-colors",
-                  language === option.code ? "text-primary" : "text-gray-700"
+                  language === option.code ? "text-primary" : "text-gray-700",
                 )}
               >
                 {option.label}

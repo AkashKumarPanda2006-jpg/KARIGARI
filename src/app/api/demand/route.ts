@@ -71,17 +71,27 @@ export async function GET(req: Request) {
     const craftType = searchParams.get('craftType');
     const limit = Math.min(Number(searchParams.get('limit')) || 50, 200);
 
-    const demands = await prisma.demand.findMany({
-      where: {
-        // Default view is the live board; `status=ALL` shows history too.
-        ...(status === 'ALL' ? {} : { status: status || 'OPEN' }),
-        ...(craftType ? { craftType: { contains: craftType, mode: 'insensitive' as const } } : {}),
-      },
+    const where = {
+      // Default view is the live board; `status=ALL` shows history too.
+      ...(status === 'ALL' ? {} : { status: status || 'OPEN' }),
+      ...(craftType ? { craftType: { contains: craftType, mode: 'insensitive' as const } } : {}),
+    };
+    const page = prisma.demand.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       take: limit,
     });
 
-    return NextResponse.json({ success: true, demands });
+    // The buyer masthead needs the total even when the board is capped.
+    // Existing clients keep the single-query path and original response shape.
+    if (searchParams.get('includeTotal') === '1') {
+      const [demands, total] = await prisma.$transaction(
+        [page, prisma.demand.count({ where })],
+        { isolationLevel: 'RepeatableRead' }
+      );
+      return NextResponse.json({ success: true, demands, total });
+    }
+    return NextResponse.json({ success: true, demands: await page });
   } catch (error) {
     console.error('Demand GET error:', error);
     return NextResponse.json({ error: 'Failed to load demands' }, { status: 500 });

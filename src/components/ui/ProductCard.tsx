@@ -51,7 +51,7 @@ export function ProductCard({
           different times and a percentage height makes the grid jump. */}
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-[var(--color-pill)]">
         {item.images?.[0] ? (
-          <Image
+          <Image loading="eager"
             {...imageProps(item.images[0])}
             fill
             alt={item.craftType}

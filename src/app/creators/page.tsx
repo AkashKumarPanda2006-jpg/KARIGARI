@@ -1,25 +1,19 @@
 "use client";
+import { PublicNav, PublicFooter, EditorialState } from "@/components/Heritage";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+
 import {
-  ArrowLeft,
   Check,
   Copy,
-  ExternalLink,
-  Camera,
   Loader2,
   MapPin,
   MousePointerClick,
   ShieldCheck,
   Sparkles,
-  GraduationCap,
   Upload,
   Users,
-  CirclePlay,
 } from "lucide-react";
-import { KarigariLogo } from "@/components/ui/KarigariLogo";
-import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { Avatar } from "@/components/ui/Avatar";
 import { useLanguage } from "@/lib/translations";
 import { downscaleImage } from "@/lib/imageEnhance";
@@ -53,14 +47,6 @@ interface CreatorStats {
   payoutUpi: string;
 }
 
-function PlatformMark({ platform, className }: { platform: string; className?: string }) {
-  // lucide-react v1 dropped its brand marks, so these are neutral stand-ins
-  // rather than Instagram/YouTube logos — the label beside them carries the name.
-  if (platform === "INSTAGRAM") return <Camera size={13} className={className} />;
-  if (platform === "YOUTUBE") return <CirclePlay size={13} className={className} />;
-  return <GraduationCap size={13} className={className} />;
-}
-
 export default function CreatorsPage() {
   const { t } = useLanguage();
 
@@ -71,6 +57,7 @@ export default function CreatorsPage() {
   const [location, setLocation] = useState("");
 
   const load = useCallback(async () => {
+    setLoading(true);
     setLoadFailed(false);
     try {
       const res = await fetch("/api/creators", { cache: "no-store" });
@@ -107,46 +94,19 @@ export default function CreatorsPage() {
     return creators.filter(
       (creator) =>
         (!niche || creator.nicheCategory === niche) &&
-        (!loc || (creator.location || "").toLowerCase().includes(loc))
+        (!loc || (creator.location || "").toLowerCase().includes(loc)),
     );
   }, [creators, niche, location]);
 
   const locations = useMemo(
     () =>
-      Array.from(
-        new Set(creators.map((creator) => (creator.location || "").trim()).filter(Boolean))
-      ).sort(),
-    [creators]
+      Array.from(new Set(creators.map((creator) => (creator.location || "").trim()).filter(Boolean))).sort(),
+    [creators],
   );
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] font-sans pb-20">
-      <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-gray-200/60 bg-[var(--color-background)]/90 px-4 py-4 backdrop-blur-md sm:px-6">
-        <Link
-          href="/"
-          aria-label="Back"
-          className="p-2 -ml-2 hover:bg-gray-100 rounded-full transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-        >
-          <ArrowLeft size={20} className="text-gray-700" />
-        </Link>
-        {/* The wordmark drops below sm: back arrow + wordmark + switcher +
-            link overflowed a 360px viewport by 13px. */}
-        <span className="sm:hidden">
-          <KarigariLogo variant="dark" showWordmark={false} size={28} />
-        </span>
-        <span className="hidden sm:block">
-          <KarigariLogo variant="dark" showWordmark={true} size={28} />
-        </span>
-        <div className="ml-auto flex items-center gap-2 sm:gap-3 min-w-0">
-          <LanguageSwitcher />
-          <Link
-            href="/marketplace"
-            className="text-sm font-bold text-primary hover:text-primary-dark transition-colors whitespace-nowrap"
-          >
-            {t("nav_marketplace")}
-          </Link>
-        </div>
-      </header>
+    <div className="kg-public min-h-screen font-sans pb-20">
+      <PublicNav />
 
       {/* Hero */}
       <section className="px-4 sm:px-6 pt-10 pb-8">
@@ -162,9 +122,21 @@ export default function CreatorsPage() {
           </p>
 
           <div className="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto text-left">
-            <HeroFact icon={<ShieldCheck size={16} />} title="5% of every sale" body="Paid on delivery, direct to your own UPI." />
-            <HeroFact icon={<Users size={16} />} title="No middleman" body="No approval step and no cut for anyone in between." />
-            <HeroFact icon={<MousePointerClick size={16} />} title="One link" body="Share it anywhere. Clicks and sales are counted for you." />
+            <HeroFact
+              icon={<ShieldCheck size={16} />}
+              title="5% of every sale"
+              body="Paid on delivery, direct to your own UPI."
+            />
+            <HeroFact
+              icon={<Users size={16} />}
+              title="No middleman"
+              body="No approval step and no cut for anyone in between."
+            />
+            <HeroFact
+              icon={<MousePointerClick size={16} />}
+              title="One link"
+              body="Share it anywhere. Clicks and sales are counted for you."
+            />
           </div>
         </div>
       </section>
@@ -222,19 +194,18 @@ export default function CreatorsPage() {
           </div>
 
           {loading ? (
-            <div className="py-16 flex justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
+            <EditorialState>Loading creators…</EditorialState>
           ) : loadFailed ? (
-            <p className="text-sm text-gray-500 italic bg-card border border-dashed border-gray-200 rounded-2xl p-8 text-center">
+            <EditorialState>
               {t("creators_load_failed")}
-            </p>
+              <button className="kg-press-cta" onClick={() => void load()}>
+                {t("retry")}
+              </button>
+            </EditorialState>
           ) : visible.length === 0 ? (
-            <p className="text-sm text-gray-500 italic bg-card border border-dashed border-gray-200 rounded-2xl p-8 text-center">
-              {t("creators_empty")}
-            </p>
+            <EditorialState>{t("creators_empty")}</EditorialState>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 kg-stagger">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 kg-row">
               {visible.map((creator) => (
                 <CreatorCard key={creator.id} creator={creator} />
               ))}
@@ -245,14 +216,15 @@ export default function CreatorsPage() {
         {/* Registration */}
         <RegisterPanel onRegistered={load} />
       </main>
+      <PublicFooter />
     </div>
   );
 }
 
 function HeroFact({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
-    <div className="kg-lift bg-card border border-gray-100 rounded-2xl p-4 shadow-card flex gap-3 items-start">
-      <span className="w-8 h-8 rounded-xl bg-[var(--color-mint)] text-primary flex items-center justify-center shrink-0">
+    <div className="kg-bento-card bg-card border border-gray-100 rounded-2xl p-4 shadow-card flex gap-3 items-start">
+      <span className="kg-icon-badge w-8 h-8 rounded-xl bg-[var(--color-mint)] text-primary flex items-center justify-center shrink-0">
         {icon}
       </span>
       <div className="min-w-0">
@@ -267,9 +239,9 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
   const { t } = useLanguage();
 
   return (
-    <article className="kg-lift kg-list-item bg-card border border-gray-100 rounded-2xl shadow-card p-5 flex flex-col hover:border-gray-200 hover:shadow-soft">
+    <article className="kg-bento-card kg-list-item bg-card border border-gray-100 rounded-2xl shadow-card p-5 flex flex-col hover:border-gray-200 hover:shadow-soft">
       <div className="flex items-start gap-3">
-        <Avatar name={creator.name} src={creator.photoUrl} size={48} />
+        <Avatar eager name={creator.name} src={creator.photoUrl} size={48} />
         <div className="min-w-0 flex-1">
           <h3 className="font-bold text-primary truncate">{creator.name}</h3>
           <p className="text-xs text-gray-500 truncate">@{creator.handle}</p>
@@ -297,7 +269,6 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
         <Stat label={t("creator_sales")} value={String(creator.totalSales)} />
         <Stat label={t("creator_earned")} value={formatRupees(Math.round(creator.earningsTotal))} />
       </dl>
-
     </article>
   );
 }
@@ -418,9 +389,7 @@ function RegisterPanel({ onRegistered }: { onRegistered: () => void }) {
         <div className="w-12 h-12 rounded-2xl bg-[var(--color-mint)] text-primary flex items-center justify-center mb-4">
           <Check size={24} />
         </div>
-        <h2 className="text-xl font-serif font-bold text-primary mb-1">
-          {stats?.name || "You're in"}
-        </h2>
+        <h2 className="text-xl font-serif font-bold text-primary mb-1">{stats?.name || "You're in"}</h2>
         <p className="text-xs text-gray-500 mb-5">@{stats?.handle || previewHandle}</p>
 
         <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
@@ -451,15 +420,16 @@ function RegisterPanel({ onRegistered }: { onRegistered: () => void }) {
 
         {(stats?.pendingCommission ?? 0) > 0 && (
           <p className="text-xs text-gray-600 mt-3">
-            {t("creators_pending")}: <span className="font-bold text-primary">{formatRupees(stats?.pendingCommission ?? 0)}</span>
+            {t("creators_pending")}:{" "}
+            <span className="font-bold text-primary">{formatRupees(stats?.pendingCommission ?? 0)}</span>
           </p>
         )}
 
         {stats?.payoutUpi && (
           <p className="text-[11px] text-gray-500 mt-4 leading-relaxed">
-            Commission is paid to <span className="font-mono font-bold">{stats.payoutUpi}</span> on
-            delivery. Creator payout rails are not wired on this deployment, so each payout is
-            recorded as a programmatic settlement rather than a confirmed bank credit.
+            Commission is paid to <span className="font-mono font-bold">{stats.payoutUpi}</span> on delivery.
+            Creator payout rails are not wired on this deployment, so each payout is recorded as a
+            programmatic settlement rather than a confirmed bank credit.
           </p>
         )}
 
@@ -476,14 +446,35 @@ function RegisterPanel({ onRegistered }: { onRegistered: () => void }) {
 
   return (
     <aside className="bg-card border border-gray-200 rounded-2xl shadow-card p-6 lg:sticky lg:top-24">
-      <h2 className="text-xl font-serif font-bold text-primary mb-1">
-        {t("creators_register_title")}
-      </h2>
+      <h2 className="text-xl font-serif font-bold text-primary mb-1">{t("creators_register_title")}</h2>
       <p className="text-xs text-gray-600 leading-relaxed mb-5">
         Your UPI is the only place your 5% can go. No account, no password.
       </p>
 
       <form onSubmit={submit} className="space-y-3.5">
+        <label className="block text-sm font-semibold">
+          Platform
+          <select
+            className="mt-1 block w-full rounded-xl border border-gray-300 p-3"
+            value={platform}
+            onChange={(event) => setPlatform(event.target.value)}
+          >
+            {CREATOR_PLATFORMS.map((code) => (
+              <option key={code} value={code}>
+                {platformLabel(code)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">
+          Profile URL (optional)
+          <input
+            type="url"
+            value={profileUrl}
+            onChange={(event) => setProfileUrl(event.target.value)}
+            className="mt-1 block w-full rounded-xl border border-gray-300 p-3"
+          />
+        </label>
         <Field label="Your name" required>
           <input
             required
@@ -494,7 +485,11 @@ function RegisterPanel({ onRegistered }: { onRegistered: () => void }) {
           />
         </Field>
 
-        <Field label="Handle" required hint={previewHandle ? `Your link: /marketplace?ref=${previewHandle}` : undefined}>
+        <Field
+          label="Handle"
+          required
+          hint={previewHandle ? `Your link: /marketplace?ref=${previewHandle}` : undefined}
+        >
           <input
             required
             value={handle}
@@ -503,7 +498,6 @@ function RegisterPanel({ onRegistered }: { onRegistered: () => void }) {
             placeholder="shreya_styles"
           />
         </Field>
-
 
         <Field label="Craft you promote" required>
           <select
@@ -540,17 +534,10 @@ function RegisterPanel({ onRegistered }: { onRegistered: () => void }) {
           />
         </Field>
 
-
         <Field label="Photo">
           <div className="flex items-center gap-3">
-            <Avatar name={name} src={photoUrl} size={44} />
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              onChange={pickPhoto}
-              className="hidden"
-            />
+            <Avatar eager name={name} src={photoUrl} size={44} />
+            <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="hidden" />
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
@@ -580,16 +567,16 @@ function RegisterPanel({ onRegistered }: { onRegistered: () => void }) {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full min-h-[48px] rounded-xl bg-primary hover:bg-primary-dark disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+          className="kg-press-cta w-full min-h-[48px] rounded-xl bg-primary hover:bg-primary-dark disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
         >
           {submitting ? <Loader2 size={16} className="animate-spin" /> : null}
           {t("creators_register_cta")}
         </button>
 
         <p className="text-[11px] text-gray-500 leading-relaxed">
-          The 5% comes out of Karigari&rsquo;s own share, never the artisan&rsquo;s. Payouts are
-          recorded on delivery as programmatic settlements — no payout rail is wired on this
-          deployment, so no bank credit is claimed.
+          The 5% comes out of Karigari&rsquo;s own share, never the artisan&rsquo;s. Payouts are recorded on
+          delivery as programmatic settlements — no payout rail is wired on this deployment, so no bank credit
+          is claimed.
         </p>
       </form>
     </aside>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { AuthVisual } from "@/components/Heritage";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useLanguage, type Language } from "@/lib/translations";
@@ -83,44 +83,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] font-sans lg:grid lg:grid-cols-2">
-      {/* -------------------------------------------------- Plate */}
-      <div className="relative hidden overflow-hidden lg:block">
-        <Image
-          src="/login-hero.jpg"
-          alt="A hand-painted Pattachitra scroll on cloth, hung on a village wall"
-          fill
-          priority
-          sizes="50vw"
-          className="scale-105 object-cover blur-[2px]"
-        />
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/10"
-        />
-        <figure className="absolute inset-x-0 bottom-0 p-12 xl:p-16">
-          <blockquote className="max-w-md text-[17px] leading-relaxed text-white/90">
-            &ldquo;Every thread spun, every shape moulded, is a testament to human ingenuity and
-            the enduring dignity of craft.&rdquo;
-          </blockquote>
-          <figcaption className="kg-label mt-6 flex items-center gap-4 font-medium text-white/70">
-            <span aria-hidden className="block h-px w-10 bg-white/50" />
-            The Artisan Network
-          </figcaption>
-        </figure>
-      </div>
-
-      {/* -------------------------------------------------- Panel */}
-      <div className="relative flex min-h-screen flex-col justify-center bg-white px-6 py-12 sm:px-10 lg:px-16 xl:px-24">
-        <div className="absolute inset-0 z-0 opacity-[0.08] bg-[url('/droodle-bg.jpg')] bg-repeat bg-[length:500px_auto] mix-blend-multiply pointer-events-none" />
+    <div className="kg-public kg-auth font-sans">
+      <AuthVisual />
+      <div className="relative kg-auth-panel flex flex-col justify-center px-6 py-12 sm:px-10 lg:px-16 xl:px-24">
         <div className="relative z-10 mx-auto w-full max-w-[420px]">
           <Link href="/" className="kg-display block text-2xl leading-none text-gray-900">
             Karigari
           </Link>
 
-          <h1 className="kg-display mt-10 text-[28px] leading-tight text-gray-900">
-            {t("login_welcome")}
-          </h1>
+          <h1 className="kg-display mt-10 text-[28px] leading-tight text-gray-900">{t("login_welcome")}</h1>
           <p className="mt-2 text-[15px] leading-relaxed text-gray-600">
             Sign in to manage your craft portfolio and network.
           </p>
@@ -148,7 +119,7 @@ export default function LoginPage() {
                   onClick={() => setRole(option.value)}
                   className={cn(
                     "kg-press min-h-[44px] rounded-lg text-[14px] font-semibold transition-colors",
-                    active ? "bg-white text-gray-900 shadow-card" : "text-gray-500 hover:text-gray-800"
+                    active ? "bg-white text-gray-900 shadow-card" : "text-gray-500 hover:text-gray-800",
                   )}
                 >
                   {option.label}
@@ -203,7 +174,7 @@ export default function LoginPage() {
                    component re-renders instead of waiting for a reload. */
                 onChange={(e) => changeLanguage(e.target.value as Language)}
                 value={language}
-                className={cn(INPUT, "appearance-none bg-white pr-10")}
+                className={cn(INPUT, "appearance-auto whitespace-nowrap bg-white h-12 pr-4")}
               >
                 <option value="en">English</option>
                 <option value="hi">हिन्दी (Hindi)</option>
@@ -215,7 +186,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="kg-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-maroon)] text-[15px] font-semibold text-[#F0A48C] transition-colors hover:bg-[#6B2020] disabled:opacity-60"
+              className="kg-press-cta flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-maroon)] text-[15px] font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:opacity-60"
             >
               {loading && <Loader2 size={17} className="animate-spin" />}
               {loading ? t("signing_in") : "Verify & Login"}
@@ -248,15 +219,7 @@ export default function LoginPage() {
 const INPUT =
   "block h-[52px] w-full rounded-xl border border-gray-300 bg-white px-4 text-[15px] text-gray-900 placeholder:text-gray-400 transition-colors focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900";
 
-function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: React.ReactNode;
-}) {
+function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
     <div>
       <label htmlFor={htmlFor} className="mb-2 block text-[13px] font-semibold text-gray-800">
